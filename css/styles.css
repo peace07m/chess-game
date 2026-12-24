@@ -238,6 +238,51 @@ button {
   fill: currentColor;
 }
 
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 183, 104, 0.42);
+  background: rgba(226, 183, 104, 0.11);
+  color: var(--gold-bright);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.download-btn svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  fill: currentColor;
+}
+
+.download-btn:hover {
+  background: rgba(226, 183, 104, 0.2);
+  border-color: rgba(226, 183, 104, 0.72);
+  color: #fff2d6;
+  transform: translateY(-1px);
+}
+
+.download-btn:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.download-btn:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 .icon-sound-off {
   display: none;
 }
@@ -986,8 +1031,20 @@ button {
   will-change: transform;
 }
 
-.piece.pop {
-  animation: pieceIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+/* Sliding / capturing ghosts live directly inside .board while a move plays. */
+.piece.slide-piece,
+.piece.capture-fade {
+  inset: auto;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.piece.slide-piece {
+  z-index: 8;
+}
+
+.piece.capture-fade {
+  z-index: 7;
 }
 
 .coord {
@@ -1685,17 +1742,6 @@ button {
   }
 }
 
-@keyframes pieceIn {
-  0% {
-    transform: scale(0.84) translateY(-7%);
-    opacity: 0.4;
-  }
-  100% {
-    transform: scale(1) translateY(0);
-    opacity: 1;
-  }
-}
-
 @keyframes hintIn {
   0% {
     transform: translate(-50%, -50%) scale(0.4);
@@ -1724,6 +1770,19 @@ button {
   .topbar {
     padding-left: 12px;
     padding-right: 12px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .download-btn {
+    width: 42px;
+    padding: 0;
+  }
+
+  .download-btn span {
+    display: none;
   }
 
   .game-shell {

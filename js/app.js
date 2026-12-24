@@ -55,6 +55,9 @@
     pendingPromotion: null,
     thinking: false,
     token: 0,
+    worker: null,
+    searchId: 0,
+    animation: null,
     sound: true,
     modalOpen: false,
     resultModalShown: false,
@@ -324,6 +327,7 @@
   /* ------------------------------------------------------------------ */
 
   function buildBoard() {
+    finishActiveAnimation();
     els.board.innerHTML = '';
     squareEls.clear();
     const normal = state.orientation === WHITE;
@@ -410,12 +414,6 @@
       if (ref.pieceKey !== key) {
         ref.pieceKey = key;
         ref.pieceEl.style.backgroundImage = piece ? `url("assets/pieces/${key}.svg")` : 'none';
-        ref.pieceEl.classList.remove('pop');
-        if (piece && last && sq === last.to) {
-          // Restart the little "piece lands" animation.
-          void ref.pieceEl.offsetWidth;
-          ref.pieceEl.classList.add('pop');
-        }
       }
 
       const squareName = E.squareToAlgebraic(sq);
@@ -426,6 +424,135 @@
       if (state.selected === sq) label += ', selected';
       ref.btn.setAttribute('aria-label', label);
     }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Move animation                                                      */
+  /* ------------------------------------------------------------------ */
+
+  function prefersReducedMotion() {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function finishActiveAnimation() {
+    const active = state.animation;
+    if (!active) return;
+    state.animation = null;
+    window.clearTimeout(active.timer);
+    for (const ghost of active.ghosts) ghost.remove();
+    for (const pieceEl of active.hidden) pieceEl.style.visibility = '';
+  }
+
+  function ghostPiece(key, rect, boardRect, className) {
+    const ghost = document.createElement('span');
+    ghost.className = 'piece ' + className;
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.backgroundImage = `url("assets/pieces/${key}.svg")`;
+    ghost.style.left = rect.left - boardRect.left + 'px';
+    ghost.style.top = rect.top - boardRect.top + 'px';
+    ghost.style.width = rect.width + 'px';
+    ghost.style.height = rect.height + 'px';
+    els.board.appendChild(ghost);
+    return ghost;
+  }
+
+  function slideGhost(key, fromRef, toRef, boardRect, ghosts, duration) {
+    if (!fromRef || !toRef) return;
+    const fromEl = fromRef.pieceEl;
+    const toEl = toRef.pieceEl;
+    if (typeof fromEl.animate !== 'function' || typeof toEl.animate !== 'function') return;
+    const fromRect = fromEl.getBoundingClientRect();
+    const toRect = toEl.getBoundingClientRect();
+    if (!fromRect.width || !toRect.width) return;
+
+    const ghost = ghostPiece(key, fromRect, boardRect, 'slide-piece');
+    ghosts.push(ghost);
+    ghost.animate(
+      [
+        { transform: 'translate(0px, 0px)' },
+        { transform: `translate(${toRect.left - fromRect.left}px, ${toRect.top - fromRect.top}px)` },
+      ],
+      { duration, easing: 'cubic-bezier(0.22, 0.75, 0.25, 1)', fill: 'forwards' }
+    );
+  }
+
+  /**
+   * Glide the piece that just moved from its old square to its new one,
+   * with a matching slide for castling rooks and a soft fade for captures.
+   * The live board is already updated; the ghosts are purely cosmetic and
+   * are cleaned up (or cancelled instantly) before the next move.
+   */
+  function animateMove(entry) {
+    finishActiveAnimation();
+    if (prefersReducedMotion()) return;
+
+    const move = entry.move;
+    const boardRect = els.board.getBoundingClientRect();
+    if (!boardRect.width) return;
+
+    const fromRef = squareEls.get(move.from);
+    const toRef = squareEls.get(move.to);
+    const landed = state.game.state.board[move.to];
+    if (!fromRef || !toRef || !landed) return;
+
+    const duration = 230;
+    const ghosts = [];
+    const hidden = [];
+
+    // The piece already sits on its destination square; hide it while the
+    // sliding ghost travels there so nothing appears twice.
+    toRef.pieceEl.style.visibility = 'hidden';
+    hidden.push(toRef.pieceEl);
+    slideGhost(pieceKey(landed), fromRef, toRef, boardRect, ghosts, duration);
+
+    // Castling: the rook glides across alongside the king.
+    if (move.flag === 'k' || move.flag === 'q') {
+      const color = E.colorOf(move.piece);
+      const rank = color === WHITE ? '1' : '8';
+      const rookFromRef = squareEls.get(E.algebraicToSquare((move.flag === 'k' ? 'h' : 'a') + rank));
+      const rookToRef = squareEls.get(E.algebraicToSquare((move.flag === 'k' ? 'f' : 'd') + rank));
+      if (rookFromRef && rookToRef) {
+        rookToRef.pieceEl.style.visibility = 'hidden';
+        hidden.push(rookToRef.pieceEl);
+        slideGhost(color === WHITE ? 'wR' : 'bR', rookFromRef, rookToRef, boardRect, ghosts, duration);
+      }
+    }
+
+    // Captured piece (including en passant) dissolves where it stood.
+    const undo = entry.undo;
+    if (undo && undo.captured && undo.capturedSquare != null && undo.capturedSquare >= 0) {
+      const capturedRef = squareEls.get(undo.capturedSquare);
+      const capturedEl = capturedRef && capturedRef.pieceEl;
+      if (capturedEl && typeof capturedEl.animate === 'function') {
+        const rect = capturedEl.getBoundingClientRect();
+        if (rect.width) {
+          const ghost = ghostPiece(pieceKey(undo.captured), rect, boardRect, 'capture-fade');
+          ghosts.push(ghost);
+          ghost.animate(
+            [
+              { opacity: 1, transform: 'scale(1)' },
+              { opacity: 0, transform: 'scale(0.72)' },
+            ],
+            { duration: 190, easing: 'ease-in', fill: 'forwards' }
+          );
+        }
+      }
+    }
+
+    if (!ghosts.length) {
+      for (const pieceEl of hidden) pieceEl.style.visibility = '';
+      return;
+    }
+
+    const active = { ghosts, hidden, timer: 0 };
+    active.timer = window.setTimeout(() => {
+      if (state.animation === active) finishActiveAnimation();
+    }, duration + 34);
+    state.animation = active;
   }
 
   /* ------------------------------------------------------------------ */
@@ -775,6 +902,15 @@
   function cancelBot() {
     state.token++;
     state.thinking = false;
+    if (state.worker) {
+      const worker = state.worker;
+      state.worker = null;
+      try {
+        worker.terminate();
+      } catch (err) {
+        /* already stopped */
+      }
+    }
   }
 
   function applyMove(move) {
@@ -789,6 +925,7 @@
     if (!outcome) state.resultModalShown = false;
 
     renderAll();
+    animateMove(entry);
     playMoveSound(entry, status, outcome);
     saveState();
 
@@ -802,6 +939,77 @@
       }, 520);
     } else if (status.turn === botColor()) {
       scheduleBot();
+    }
+  }
+
+  function searchOnMainThread(snapshot, difficulty) {
+    try {
+      return AI.chooseMove(snapshot, difficulty);
+    } catch (err) {
+      console.error('Gambit bot search failed:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Ask the bot for a move. The search normally runs in js/ai-worker.js so
+   * the interface never freezes; if workers are unavailable (for example
+   * when index.html is opened straight from disk in some browsers) it falls
+   * back seamlessly to an in-page search.
+   */
+  function requestBotMove(snapshot, difficulty, token, done) {
+    let worker = null;
+    try {
+      if (typeof Worker === 'function') worker = new Worker('js/ai-worker.js');
+    } catch (err) {
+      worker = null;
+    }
+
+    if (!worker) {
+      done(searchOnMainThread(snapshot, difficulty));
+      return;
+    }
+
+    const searchId = ++state.searchId;
+    let settled = false;
+
+    const finish = (move) => {
+      if (settled) return;
+      settled = true;
+      if (state.worker === worker) state.worker = null;
+      try {
+        worker.terminate();
+      } catch (err) {
+        /* already stopped */
+      }
+      if (token === state.token) done(move);
+    };
+
+    state.worker = worker;
+    worker.onmessage = (event) => {
+      const data = event.data || {};
+      if (data.id !== searchId) return;
+      if (data.error) console.warn('Gambit bot worker error:', data.error);
+      finish(data.move || null);
+    };
+    worker.onerror = (event) => {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      if (settled) return;
+      console.warn('Gambit: bot worker unavailable, searching in-page instead.');
+      settled = true;
+      if (state.worker === worker) state.worker = null;
+      try {
+        worker.terminate();
+      } catch (err) {
+        /* already stopped */
+      }
+      if (token === state.token) done(searchOnMainThread(snapshot, difficulty));
+    };
+
+    try {
+      worker.postMessage({ id: searchId, state: snapshot, difficulty });
+    } catch (err) {
+      worker.onerror(err);
     }
   }
 
@@ -819,6 +1027,7 @@
     state.selected = null;
     state.targets = [];
     const token = state.token;
+    const difficulty = state.difficulty;
     renderThinkingState();
 
     window.setTimeout(() => {
@@ -827,26 +1036,22 @@
       window.setTimeout(() => {
         if (token !== state.token) return;
 
-        let chosen = null;
-        try {
-          chosen = AI.chooseMove(game.state, state.difficulty);
-        } catch (err) {
-          console.error('Gambit bot search failed:', err);
-        }
-        if (token !== state.token) return;
+        requestBotMove(E.cloneState(game.state), difficulty, token, (chosen) => {
+          if (token !== state.token) return;
 
-        let legal = chosen ? game.findLegalMove(chosen.from, chosen.to, chosen.promotion) : null;
-        if (!legal) {
-          const moves = game.getLegalMoves();
-          if (moves.length) legal = moves[Math.floor(Math.random() * moves.length)];
-        }
+          let legal = chosen ? game.findLegalMove(chosen.from, chosen.to, chosen.promotion || undefined) : null;
+          if (!legal) {
+            const moves = game.getLegalMoves();
+            if (moves.length) legal = moves[Math.floor(Math.random() * moves.length)];
+          }
 
-        state.thinking = false;
-        if (!legal) {
-          renderAll();
-          return;
-        }
-        applyMove(legal);
+          state.thinking = false;
+          if (!legal) {
+            renderAll();
+            return;
+          }
+          applyMove(legal);
+        });
       }, 24);
     }, wait);
   }
@@ -861,6 +1066,7 @@
 
   function undo() {
     if (!canUndo()) return;
+    finishActiveAnimation();
     const modalWasOpen = state.modalOpen;
     cancelBot();
     closeResultModal(true);

@@ -1,0 +1,6 @@
+# Build output from scripts/package-offline.py
+dist/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
