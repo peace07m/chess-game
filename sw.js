@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE_NAME = 'gambit-chess-v2';
+const CACHE_NAME = 'gambit-chess-v3';
 
 const APP_SHELL = [
   './',

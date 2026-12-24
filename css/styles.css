@@ -1764,6 +1764,25 @@ button {
   opacity: 0.86;
 }
 
+.install-inapp {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  border-radius: 15px;
+  border: 1px solid rgba(226, 183, 104, 0.5);
+  background: rgba(226, 183, 104, 0.12);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.install-inapp[hidden] {
+  display: none;
+}
+
 .install-steps {
   position: relative;
   z-index: 1;

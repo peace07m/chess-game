@@ -1260,6 +1260,16 @@
     return 'desktop';
   }
 
+  // Links shared in chat/social apps often open inside that app's built-in
+  // browser, which can't install home-screen apps. Detect it so we can tell
+  // people to switch to Chrome or Safari first.
+  function isInAppBrowser() {
+    const ua = navigator.userAgent || '';
+    return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|WhatsApp|Telegram|Line\/|Twitter|TikTok|Snapchat|LinkedInApp|MicroMessenger|Pinterest/i.test(
+      ua
+    );
+  }
+
   function renderInstallButton() {
     const installed = isInstalled();
     els.installBtn.hidden = installed;
@@ -1272,6 +1282,13 @@
     els.installModal.querySelectorAll('.install-step').forEach((step) => {
       step.classList.toggle('recommended', step.dataset.platform === platform);
     });
+    const inApp = isInAppBrowser();
+    els.installInApp.hidden = !inApp;
+    if (inApp) {
+      els.installInApp.textContent =
+        'You’re viewing this inside an app’s built-in browser, which can’t add apps to the home screen. ' +
+        'Tap the ⋮ or ••• menu and choose “Open in browser” (on iPhone: “Open in Safari”), then tap Install again at peace07m.github.io/chess-game.';
+    }
     state.installModalOpen = true;
     els.installModal.classList.add('open');
     els.installModal.setAttribute('aria-hidden', 'false');
@@ -1451,7 +1468,7 @@
       'statusDetail', 'evalText', 'evalFill', 'evalTrack', 'moveCount', 'movesList',
       'undoBtn', 'flipBtn', 'resultModal', 'resultEmblem', 'resultEyebrow', 'resultTitle',
       'resultDetail', 'resultLevel', 'resultSide', 'resultMoves', 'rematchBtn', 'reviewBtn',
-      'newGameBtn', 'installBtn', 'installModal', 'installGotIt',
+      'newGameBtn', 'installBtn', 'installModal', 'installGotIt', 'installInApp',
     ];
     for (const id of ids) {
       els[id] = document.getElementById(id);
