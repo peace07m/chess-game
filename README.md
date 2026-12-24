@@ -6,6 +6,8 @@ A polished, dependency-free chess game you play against a bot — with **Easy**,
 
 ## Play now
 
+**Live site:** https://peace07m.github.io/chess-game/
+
 No install or build step is needed.
 
 ```bash
