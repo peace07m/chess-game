@@ -61,6 +61,7 @@
     sound: true,
     modalOpen: false,
     resultModalShown: false,
+    installModalOpen: false,
   };
 
   const els = {};
@@ -390,6 +391,7 @@
       !st.over &&
       !state.thinking &&
       !state.modalOpen &&
+      !state.installModalOpen &&
       !state.pendingPromotion &&
       game.state.turn === state.playerColor;
 
@@ -783,7 +785,7 @@
   /* ------------------------------------------------------------------ */
 
   function onSquareClick(sq) {
-    if (state.pendingPromotion || state.modalOpen) return;
+    if (state.pendingPromotion || state.modalOpen || state.installModalOpen) return;
     const game = state.game;
     const status = game.getStatus();
     if (status.over || state.thinking || game.state.turn !== state.playerColor) return;
@@ -1199,6 +1201,137 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Install as app (PWA)                                                */
+  /* ------------------------------------------------------------------ */
+
+  let deferredInstallPrompt = null;
+  let appInstalled = false;
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: minimal-ui)').matches) return true;
+    } catch (err) {
+      /* matchMedia unavailable */
+    }
+    return window.navigator.standalone === true;
+  }
+
+  function isInstalled() {
+    return appInstalled || isStandalone();
+  }
+
+  function detectPlatform() {
+    const ua = navigator.userAgent || '';
+    const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // iPadOS reports as Mac
+    if (/iPad|iPhone|iPod/.test(ua) || touchMac) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'desktop';
+  }
+
+  function renderInstallButton() {
+    const installed = isInstalled();
+    els.installBtn.hidden = installed;
+    els.installBtn.classList.toggle('ready', !installed && !!deferredInstallPrompt);
+  }
+
+  function openInstallModal() {
+    if (state.installModalOpen) return;
+    const platform = detectPlatform();
+    els.installModal.querySelectorAll('.install-step').forEach((step) => {
+      step.classList.toggle('recommended', step.dataset.platform === platform);
+    });
+    state.installModalOpen = true;
+    els.installModal.classList.add('open');
+    els.installModal.setAttribute('aria-hidden', 'false');
+    renderBoard();
+    window.setTimeout(() => {
+      if (state.installModalOpen) els.installGotIt.focus({ preventScroll: true });
+    }, 80);
+  }
+
+  function closeInstallModal(restoreFocus) {
+    if (!state.installModalOpen) return;
+    state.installModalOpen = false;
+    els.installModal.classList.remove('open');
+    els.installModal.setAttribute('aria-hidden', 'true');
+    renderBoard();
+    if (restoreFocus !== false && !els.installBtn.hidden) {
+      els.installBtn.focus({ preventScroll: true });
+    }
+  }
+
+  async function promptInstall() {
+    if (!deferredInstallPrompt) {
+      // No native prompt available (iOS Safari, desktop Safari/Firefox, etc.):
+      // show clear add-to-home-screen instructions for this device instead.
+      openInstallModal();
+      return;
+    }
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    renderInstallButton();
+    try {
+      promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        appInstalled = true;
+        renderInstallButton();
+        if (state.installModalOpen) closeInstallModal(false);
+      }
+    } catch (err) {
+      console.warn('Gambit: install prompt failed.', err);
+    }
+  }
+
+  function bindInstallEvents() {
+    els.installBtn.addEventListener('click', promptInstall);
+
+    els.installModal.querySelectorAll('[data-close-install]').forEach((node) => {
+      node.addEventListener('click', () => closeInstallModal(true));
+    });
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      renderInstallButton();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      appInstalled = true;
+      renderInstallButton();
+      closeInstallModal(false);
+    });
+
+    const standaloneQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(display-mode: standalone)') : null;
+    if (standaloneQuery && typeof standaloneQuery.addEventListener === 'function') {
+      standaloneQuery.addEventListener('change', renderInstallButton);
+    }
+
+    renderInstallButton();
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    const secure =
+      location.protocol === 'https:' ||
+      location.hostname === 'localhost' ||
+      location.hostname === '127.0.0.1';
+    if (!secure) return;
+
+    const register = () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('Gambit: offline mode could not be enabled.', err);
+      });
+    };
+    // Let the first paint finish before registering the service worker.
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Event wiring                                                        */
   /* ------------------------------------------------------------------ */
 
@@ -1266,6 +1399,8 @@
       if (event.key !== 'Escape') return;
       if (state.pendingPromotion) {
         cancelPromotion();
+      } else if (state.installModalOpen) {
+        closeInstallModal(true);
       } else if (state.modalOpen) {
         dismissResultModal();
       } else if (state.selected != null) {
@@ -1285,7 +1420,7 @@
       'statusDetail', 'evalText', 'evalFill', 'evalTrack', 'moveCount', 'movesList',
       'undoBtn', 'flipBtn', 'resultModal', 'resultEmblem', 'resultEyebrow', 'resultTitle',
       'resultDetail', 'resultLevel', 'resultSide', 'resultMoves', 'rematchBtn', 'reviewBtn',
-      'newGameBtn',
+      'newGameBtn', 'installBtn', 'installModal', 'installGotIt',
     ];
     for (const id of ids) {
       els[id] = document.getElementById(id);
@@ -1295,6 +1430,8 @@
     const restored = loadState();
     buildBoard();
     bindEvents();
+    bindInstallEvents();
+    registerServiceWorker();
 
     els.statusCard.setAttribute('aria-live', 'polite');
     renderAll();

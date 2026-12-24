@@ -8,9 +8,9 @@ A polished, dependency-free chess game you play against a bot — with **Easy**,
 
 **Live site:** https://peace07m.github.io/chess-game/
 
-**Download for offline play:** [gambit-chess-offline.zip](https://github.com/peace07m/chess-game/releases/latest/download/gambit-chess-offline.zip) (also available from the **Download** button in the top bar of the site).
+It's an installable **Progressive Web App (PWA)** — open the link on your phone or computer, install it once, and launch it from your home screen / app drawer like any other app. No app store, no zip files.
 
-No install or build step is needed.
+No build step is needed to run it locally either:
 
 ```bash
 cd chess-game
@@ -18,25 +18,22 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-You can also simply open `index.html` directly in a modern browser. For the smoothest experience (especially local-storage saves), serving the folder locally is recommended.
+## Install it like an app
 
-## Play offline
+| Your device | How to install |
+| --- | --- |
+| **Android (Chrome, Edge, Samsung Internet)** | Tap **Install** in the game's top bar, or open the browser menu **⋮** and choose **Install app** / **Add to Home screen**. |
+| **iPhone & iPad (Safari)** | Tap **Install** in the game's top bar for illustrated steps, or tap **Share** ↗ → **Add to Home Screen**. |
+| **Computer (Chrome, Edge)** | Click **Install** in the top bar, or use the install icon in the address bar. It opens in its own window like a desktop app. |
+| **Mac (Safari 17+)** | **File → Add to Dock**. |
 
-1. Click **Download** on the website (or the download link above) to get `gambit-chess-offline.zip`.
-2. Unzip it — you'll get a `gambit-chess` folder.
-3. Open `index.html` in any modern browser. That's it.
+What you get once installed:
 
-The archive contains the whole game: pages, styles, scripts, chess pieces, fonts and synthesised sounds. Nothing is loaded from the internet while you play, so it works on a plane, on a train, or with no connection at all.
+- A **Gambit app icon** on your home screen / dock, launching in full-screen standalone mode with no browser bars.
+- **Offline play** — a service worker caches the whole game (HTML, CSS, JS, chess pieces, fonts, icons), so it keeps working on a plane, on the train, or with no signal. Your saved game is kept on the device as usual.
+- When you're online it quietly checks for updates in the background, so you always get the newest version.
 
-Everything you need is bundled — only the bot's search strategy changes when offline: browsers sometimes block background Web Workers on `file://` pages, and in that case the game seamlessly falls back to an in-page search (still fully functional, just a brief pause on Hard while it thinks).
-
-The zip is attached to the repository's [latest release](https://github.com/peace07m/chess-game/releases/latest), which the **Download** button and the link above point to. To rebuild it after changing the game:
-
-```bash
-cd chess-game
-python3 scripts/package-offline.py                                   # → dist/gambit-chess-offline.zip
-gh release upload offline-download dist/gambit-chess-offline.zip --clobber
-```
+> The **Install** button in the header uses the browser's native install prompt where available (Chrome, Edge, Samsung Internet, etc.). Where the browser doesn't offer one (iOS Safari, Firefox, desktop Safari), it opens a short illustrated guide tailored to your device.
 
 ## Features
 
@@ -56,8 +53,8 @@ gh release upload offline-download dist/gambit-chess-offline.zip --clobber
 - **Built-in sounds** — synthesised with the Web Audio API, no audio files needed; toggle on/off in the header.
 - **Promotion picker** for queen, rook, bishop or knight.
 - **Auto-save** — your game, difficulty, colour, board flip and sound preference are restored on reload.
-- **Download for offline play** — one click in the header grabs a self-contained zip of the whole game.
-- **Responsive** — compact phone layout, comfortable tablet/desktop layout, keyboard-accessible controls, and reduced-motion support.
+- **Installable app (PWA)** — a one-tap **Install** button in the header adds Gambit to your home screen, where it opens full-screen and keeps working offline. Includes maskable app icons, an iOS touch icon, a web manifest and a service worker.
+- **Responsive** — compact phone layout, comfortable tablet/desktop layout, keyboard-accessible controls, safe-area support for notched phones and reduced-motion support.
 
 ## How to play
 
@@ -81,19 +78,20 @@ gh release upload offline-download dist/gambit-chess-offline.zip --clobber
 
 ```text
 chess-game/
-├── index.html              # App shell and SVG icons
+├── index.html              # App shell, install dialog and SVG icons
+├── site.webmanifest        # PWA manifest (name, icons, colours, standalone mode)
+├── sw.js                   # Service worker: offline cache + background updates
 ├── css/
 │   └── styles.css          # Complete responsive theme
 ├── js/
 │   ├── engine.js           # 0x88 chess rules engine + ChessGame wrapper
 │   ├── ai.js               # Evaluation, negamax, quiescence, difficulty layers
 │   ├── ai-worker.js        # Web Worker wrapper so the bot never blocks the UI
-│   └── app.js              # Board UI, animations, sound, persistence, game flow
+│   └── app.js              # Board UI, animations, install flow, sound, persistence
 ├── assets/
 │   ├── pieces/             # 12 SVG chess pieces (Cburnett, CC BY-SA 3.0)
+│   ├── icons/              # App icons (192, 512, maskable, Apple touch icon)
 │   └── fonts/              # Locally bundled Fraunces & Manrope + OFL licences
-├── scripts/
-│   └── package-offline.py  # Builds the downloadable offline zip
 ├── tests/
 │   └── engine.test.js      # Perft, rules and AI sanity tests
 └── README.md
@@ -108,6 +106,8 @@ chess-game/
 - The Hard search aborts gracefully at its time limit and uses the best result from the last fully completed depth.
 - **Web Worker first:** the bot runs in `js/ai-worker.js`, off the main thread. Cancelling a search (undo, new game, side/difficulty change) terminates the worker, so a stale answer can never land on the board. If workers are blocked (some `file://` setups or very old browsers), the app silently falls back to an in-page search.
 - **Move animation:** each move plays as a short sliding ghost (230 ms) over the already-updated board — rook plus king for castling, a fading ghost for captures and en passant. Animations are cancelled and cleaned up instantly by undo, flip, new game or rapid clicks, and are skipped entirely for `prefers-reduced-motion` users.
+- **PWA / offline:** `site.webmanifest` makes the game installable with standalone display and maskable icons; `sw.js` precaches the full app shell, serves pages network-first (so updates arrive immediately online) and assets cache-first with a background refresh, falling back to the cache when offline. The service worker registers only on HTTPS or localhost. In `js/app.js`, `beforeinstallprompt` is captured so the header's **Install** button can trigger the native prompt; otherwise it opens the device-specific install guide. In standalone mode the Install button hides itself and the layout respects safe-area insets.
+- **Updating the PWA:** bump `CACHE_NAME` in `sw.js` whenever core assets change so installed copies refresh promptly; `skipWaiting()` + `clients.claim()` switch them over on the next launch.
 
 ## Tests
 
