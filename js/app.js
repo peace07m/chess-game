@@ -79,6 +79,20 @@
     return word.charAt(0).toUpperCase() + word.slice(1);
   }
 
+  // Defense in depth: everything interpolated into innerHTML is escaped, even
+  // though the values (engine-generated SAN, fixed piece names) are trusted.
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (ch) => {
+      switch (ch) {
+        case '&': return '&amp;';
+        case '<': return '&lt;';
+        case '>': return '&gt;';
+        case '"': return '&quot;';
+        default: return '&#39;';
+      }
+    });
+  }
+
   /* ------------------------------------------------------------------ */
   /* Persistence                                                         */
   /* ------------------------------------------------------------------ */
@@ -119,12 +133,27 @@
     if (saved.orientation === WHITE || saved.orientation === BLACK) state.orientation = saved.orientation;
     if (typeof saved.sound === 'boolean') state.sound = saved.sound;
 
+    // A saved position is only ever a standard game started from the initial
+    // setup; never accept an arbitrary FEN from localStorage.
+    const startFen = E.START_FEN;
+
     try {
-      const game = new E.ChessGame(typeof saved.initialFen === 'string' ? saved.initialFen : E.START_FEN);
+      const game = new E.ChessGame(startFen);
       if (Array.isArray(saved.moves)) {
         for (const item of saved.moves) {
-          if (!Array.isArray(item)) throw new Error('Malformed saved move');
-          const move = game.findLegalMove(item[0], item[1], item[2] || undefined);
+          if (
+            !Array.isArray(item) ||
+            !Number.isInteger(item[0]) ||
+            !Number.isInteger(item[1])
+          ) {
+            throw new Error('Malformed saved move');
+          }
+          const rawPromotion = item[2] == null ? '' : item[2];
+          if (typeof rawPromotion !== 'string' || (rawPromotion && !['Q', 'R', 'B', 'N'].includes(rawPromotion))) {
+            throw new Error('Malformed saved promotion');
+          }
+          const promotion = rawPromotion || undefined;
+          const move = game.findLegalMove(item[0], item[1], promotion);
           if (!move) throw new Error('Illegal saved move');
           game.makeMove(move);
         }
@@ -747,9 +776,9 @@
       html +=
         `<div class="move-row">` +
         `<span class="move-num">${number}.</span>` +
-        `<span class="move-san${whiteLatest ? ' latest' : ''}">${white.san}</span>` +
+        `<span class="move-san${whiteLatest ? ' latest' : ''}">${escapeHtml(white.san)}</span>` +
         (black
-          ? `<span class="move-san${blackLatest ? ' latest' : ''}">${black.san}</span>`
+          ? `<span class="move-san${blackLatest ? ' latest' : ''}">${escapeHtml(black.san)}</span>`
           : `<span></span>`) +
         `</div>`;
     }
@@ -989,6 +1018,8 @@
 
     state.worker = worker;
     worker.onmessage = (event) => {
+      // Only trust replies that come from the worker this request created.
+      if (event.source && event.source !== worker) return;
       const data = event.data || {};
       if (data.id !== searchId) return;
       if (data.error) console.warn('Gambit bot worker error:', data.error);

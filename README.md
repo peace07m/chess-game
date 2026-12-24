@@ -35,6 +35,21 @@ What you get once installed:
 
 > The **Install** button in the header uses the browser's native install prompt where available (Chrome, Edge, Samsung Internet, etc.). Where the browser doesn't offer one (iOS Safari, Firefox, desktop Safari), it opens a short illustrated guide tailored to your device.
 
+## Privacy & security
+
+Gambit is built to need nothing from you and send nothing about you.
+
+- **No accounts, no tracking, no ads.** There is no analytics, no telemetry, no crash reporting, no cookies and no fingerprinting.
+- **No third-party requests.** Every file the game uses — HTML, CSS, JS, chess pieces, fonts, icons, sounds (synthesised in the browser) — is served from this site. There are no CDNs, external fonts, pixels or API calls. The only outbound links are the two credited licence links in the footer, which open only if you click them.
+- **Your game stays on your device.** The only data saved is a single `localStorage` entry (`gambit-chess-save-v1`) holding your moves, chosen difficulty, colour, board orientation and sound preference. Nothing is uploaded. Clearing site data or using a private window removes it; the game still works without storage.
+- **Offline by design.** The service worker caches only this site's own files, ignores non-`GET` requests and cross-origin requests, and never caches anything else. Once installed, the game makes no network requests at all while offline.
+- **Hardened page.** A Content-Security-Policy `<meta>` restricts scripts, styles, images, fonts, connections and workers to this origin (no inline scripts, no `eval`, no remote code); a `no-referrer` policy keeps your URL from leaking to external links, which also use `rel="noopener noreferrer"`. The code uses no `eval`, `new Function`, dynamic `<script>`, `document.write` or inline event handlers.
+- **Careful rendering.** All dynamic HTML is generated from engine-produced move notation and fixed labels, and move text is HTML-escaped as defence in depth. Saved games restored from `localStorage` are validated move-by-move against the rules engine with a fixed starting position; malformed or tampered saves are discarded and a fresh game starts.
+- **No sensitive permissions.** The app never requests location, camera, microphone, notifications, contacts, clipboard or file access.
+- **What GitHub sees.** Like any website, GitHub Pages (the host) receives standard request data such as your IP address and browser user-agent when you load the page online. Once the app is installed and cached, it runs entirely on your device.
+
+Found something? Please open an issue at <https://github.com/peace07m/chess-game/issues>.
+
 ## Features
 
 - **Three bot levels**
