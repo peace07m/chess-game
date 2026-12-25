@@ -242,7 +242,8 @@ button {
   fill: currentColor;
 }
 
-.install-btn {
+.install-btn,
+.download-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,11 +265,13 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-.install-btn[hidden] {
+.install-btn[hidden],
+.download-btn[hidden] {
   display: none;
 }
 
-.install-btn svg {
+.install-btn svg,
+.download-btn svg {
   width: 18px;
   height: 18px;
   flex: 0 0 18px;
@@ -279,18 +282,21 @@ button {
   animation: installPulse 2.2s ease-in-out infinite;
 }
 
-.install-btn:hover {
+.install-btn:hover,
+.download-btn:hover {
   background: rgba(226, 183, 104, 0.2);
   border-color: rgba(226, 183, 104, 0.72);
   color: #fff2d6;
   transform: translateY(-1px);
 }
 
-.install-btn:active {
+.install-btn:active,
+.download-btn:active {
   transform: translateY(0) scale(0.96);
 }
 
-.install-btn:focus-visible {
+.install-btn:focus-visible,
+.download-btn:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
 }
@@ -1865,6 +1871,24 @@ button {
   grid-template-columns: 1fr;
 }
 
+.install-apk {
+  position: relative;
+  z-index: 1;
+  margin: 13px auto 0;
+  max-width: 36ch;
+  color: var(--muted-2, var(--muted));
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.install-apk a {
+  color: var(--gold-bright);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* --------------------------------------------------------------------------
    Keyframes
    -------------------------------------------------------------------------- */
@@ -1934,12 +1958,14 @@ button {
     gap: 8px;
   }
 
-  .install-btn {
+  .install-btn,
+  .download-btn {
     width: 42px;
     padding: 0;
   }
 
-  .install-btn span {
+  .install-btn span,
+  .download-btn span {
     display: none;
   }
 

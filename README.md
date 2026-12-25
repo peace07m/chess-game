@@ -8,7 +8,11 @@ A polished, dependency-free chess game you play against a bot — with **Easy**,
 
 **Live site:** https://peace07m.github.io/chess-game/
 
-It's an installable **Progressive Web App (PWA)** — open the link on your phone or computer, install it once, and launch it from your home screen / app drawer like any other app. No app store, no zip files.
+**Android app (APK):** **[Download gambit-chess.apk](https://github.com/peace07m/chess-game/releases/latest/download/gambit-chess.apk)** — one file (~430 KB) that installs like any other Android app and works fully offline. The same link is behind the **Download** button in the site header.
+
+The live site is also an installable **Progressive Web App (PWA)** — open the link on your phone or computer, tap **Install**, and launch it from your home screen / app drawer like any other app. No app store, no zip files.
+
+> **Heads-up:** GitHub's green **Code → Download ZIP** button only downloads this repository's source code (HTML, CSS, JS and image files). You don't need it to play — to download the game itself, tap the **Download** button on the site, use the **[gambit-chess.apk](https://github.com/peace07m/chess-game/releases/latest/download/gambit-chess.apk)** link above, or open the live site and tap **Install**.
 
 No build step is needed to run it locally either:
 
@@ -35,12 +39,40 @@ What you get once installed:
 
 > The **Install** button in the header uses the browser's native install prompt where available (Chrome, Edge, Samsung Internet, etc.). Where the browser doesn't offer one (iOS Safari, Firefox, desktop Safari), it opens a short illustrated guide tailored to your device.
 
+## Android app (APK)
+
+Prefer a real file you can tap and install — or want to share the game with someone? Download **[gambit-chess.apk](https://github.com/peace07m/chess-game/releases/latest/download/gambit-chess.apk)**.
+
+1. Tap the link on your Android phone (or the **Download** button in the site header). The APK is about 430 KB.
+2. Open the downloaded file from your notifications or **Files → Downloads**.
+3. If Android asks, allow **Install unknown apps** for your browser or Files app, tap **Install**, then open **Gambit** from your home screen or app drawer.
+
+Good to know:
+
+- **Completely offline:** the entire game (HTML, CSS, JS, pieces, fonts, icons) is bundled inside the APK and served to the built-in WebView from the app's own assets — nothing is fetched from the internet, and no data leaves your phone. See [Privacy & security](#privacy--security).
+- **No browser bars:** opens full-screen with the Gambit icon, and remembers your saved game on the device.
+- **Requirements:** Android 6.0 (API 23) or newer (phones and tablets).
+- **Self-signed:** the APK isn't distributed through Google Play, so Android may show the usual "unknown developer" confirmation. It's signed with a self-generated release key.
+- **In-app behaviour:** when running inside the APK, the header **Install** and **Download** buttons hide themselves (the app is already installed). On iPhones the header **Download** button is hidden too, since iOS can't install APKs — use **Install** / **Add to Home Screen** there.
+- **Release asset:** the APK is attached to the repository's [latest release](https://github.com/peace07m/chess-game/releases/latest) as `gambit-chess.apk`, which is what the site's Download button and footer link point to.
+- **Rebuild it yourself:** the source lives in [`android/`](android/). From the repository root:
+
+  ```bash
+  GAMBIT_KEYSTORE=/path/to/your-release.jks \
+  GAMBIT_KEYSTORE_PASS='your-store-password' \
+  bash android/build.sh /path/to/android-35/android.jar
+  # → android/build/gambit-chess.apk
+  ```
+
+  You need a JDK (17+), `aapt2`, `d8`, `apksigner`, `zip`, `python3` and an Android platform `android.jar` (API 35). You can also sign with your own keystore instead of the project's.
+
 ## Privacy & security
 
 Gambit is built to need nothing from you and send nothing about you.
 
 - **No accounts, no tracking, no ads.** There is no analytics, no telemetry, no crash reporting, no cookies and no fingerprinting.
 - **No third-party requests.** Every file the game uses — HTML, CSS, JS, chess pieces, fonts, icons, sounds (synthesised in the browser) — is served from this site. There are no CDNs, external fonts, pixels or API calls. The only outbound links are the two credited licence links in the footer, which open only if you click them.
+- **The Android APK makes no network requests either.** The whole game is bundled inside the APK and served to the WebView from the app's own assets through a local, intercepted `https://gambit.local` origin. The `INTERNET` permission appears in the manifest only because the system WebView engine declares it; nothing is ever fetched from the internet, and external credit links open in your normal browser only when tapped.
 - **Your game stays on your device.** The only data saved is a single `localStorage` entry (`gambit-chess-save-v1`) holding your moves, chosen difficulty, colour, board orientation and sound preference. Nothing is uploaded. Clearing site data or using a private window removes it; the game still works without storage.
 - **Offline by design.** The service worker caches only this site's own files, ignores non-`GET` requests and cross-origin requests, and never caches anything else. Once installed, the game makes no network requests at all while offline.
 - **Hardened page.** A Content-Security-Policy `<meta>` restricts scripts, styles, images, fonts, connections and workers to this origin (no inline scripts, no `eval`, no remote code); a `no-referrer` policy keeps your URL from leaking to external links, which also use `rel="noopener noreferrer"`. The code uses no `eval`, `new Function`, dynamic `<script>`, `document.write` or inline event handlers.
@@ -69,6 +101,7 @@ Found something? Please open an issue at <https://github.com/peace07m/chess-game
 - **Promotion picker** for queen, rook, bishop or knight.
 - **Auto-save** — your game, difficulty, colour, board flip and sound preference are restored on reload.
 - **Installable app (PWA)** — a one-tap **Install** button in the header adds Gambit to your home screen, where it opens full-screen and keeps working offline. Includes maskable app icons, an iOS touch icon, a web manifest and a service worker.
+- **Android APK download** — a single ~430 KB file installs Gambit as a real home-screen app with the whole game bundled inside, fully offline. Grab it from the header's **Download** button or the [latest release](https://github.com/peace07m/chess-game/releases/latest).
 - **Responsive** — compact phone layout, comfortable tablet/desktop layout, keyboard-accessible controls, safe-area support for notched phones and reduced-motion support.
 
 ## How to play
@@ -107,6 +140,12 @@ chess-game/
 │   ├── pieces/             # 12 SVG chess pieces (Cburnett, CC BY-SA 3.0)
 │   ├── icons/              # App icons (192, 512, maskable, Apple touch icon)
 │   └── fonts/              # Locally bundled Fraunces & Manrope + OFL licences
+├── android/                # Optional Android app wrapper (builds the APK)
+│   ├── AndroidManifest.xml # Package, permissions, launcher activity
+│   ├── src/…/MainActivity.java # WebView shell that serves bundled assets offline
+│   ├── res/                # App name, dark theme, launcher icons
+│   ├── align_apk.py        # 4-byte zip alignment before signing
+│   └── build.sh            # Builds and signs android/build/gambit-chess.apk
 ├── tests/
 │   └── engine.test.js      # Perft, rules and AI sanity tests
 └── README.md
@@ -123,6 +162,14 @@ chess-game/
 - **Move animation:** each move plays as a short sliding ghost (230 ms) over the already-updated board — rook plus king for castling, a fading ghost for captures and en passant. Animations are cancelled and cleaned up instantly by undo, flip, new game or rapid clicks, and are skipped entirely for `prefers-reduced-motion` users.
 - **PWA / offline:** `site.webmanifest` makes the game installable with standalone display and maskable icons; `sw.js` precaches the full app shell, serves pages network-first (so updates arrive immediately online) and assets cache-first with a background refresh, falling back to the cache when offline. The service worker registers only on HTTPS or localhost. In `js/app.js`, `beforeinstallprompt` is captured so the header's **Install** button can trigger the native prompt; otherwise it opens the device-specific install guide. In standalone mode the Install button hides itself and the layout respects safe-area insets.
 - **Updating the PWA:** bump `CACHE_NAME` in `sw.js` whenever core assets change so installed copies refresh promptly; `skipWaiting()` + `clients.claim()` switch them over on the next launch.
+- **Android APK:** `android/src/.../MainActivity.java` is a small WebView shell. Requests for `https://gambit.local/...` are intercepted in `shouldInterceptRequest` and answered from the APK's bundled `assets/www` (the game files copied in by `android/build.sh`), so the page gets a secure origin with service workers, Web Workers and `localStorage` working while never touching the network. A tiny `GambitApp` JavaScript bridge tells `js/app.js` it is running inside the app, so the **Install** and **Download** header buttons hide themselves. After changing any game file, bump `CACHE_NAME` and rebuild + re-upload the APK:
+
+  ```bash
+  GAMBIT_KEYSTORE=~/.gambit-signing/gambit-release.jks \
+  GAMBIT_KEYSTORE_PASS="$(cat ~/.gambit-signing/pass.txt)" \
+  bash android/build.sh /path/to/android-35/android.jar
+  gh release upload <tag> android/build/gambit-chess.apk --clobber
+  ```
 
 ## Tests
 

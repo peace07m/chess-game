@@ -1249,7 +1249,16 @@
   }
 
   function isInstalled() {
-    return appInstalled || isStandalone();
+    if (appInstalled || isStandalone()) return true;
+    // The Android APK bundle exposes window.GambitApp: it is already installed.
+    try {
+      if (window.GambitApp && typeof window.GambitApp.isApp === 'function' && window.GambitApp.isApp()) {
+        return true;
+      }
+    } catch (err) {
+      /* bridge unavailable */
+    }
+    return false;
   }
 
   function detectPlatform() {
@@ -1274,6 +1283,9 @@
     const installed = isInstalled();
     els.installBtn.hidden = installed;
     els.installBtn.classList.toggle('ready', !installed && !!deferredInstallPrompt);
+    // The APK download is for browsers on Android / desktop; iPhone and iPad
+    // can't install APKs, and an installed app doesn't need one.
+    els.downloadBtn.hidden = installed || detectPlatform() === 'ios';
   }
 
   function openInstallModal() {
@@ -1468,7 +1480,7 @@
       'statusDetail', 'evalText', 'evalFill', 'evalTrack', 'moveCount', 'movesList',
       'undoBtn', 'flipBtn', 'resultModal', 'resultEmblem', 'resultEyebrow', 'resultTitle',
       'resultDetail', 'resultLevel', 'resultSide', 'resultMoves', 'rematchBtn', 'reviewBtn',
-      'newGameBtn', 'installBtn', 'installModal', 'installGotIt', 'installInApp',
+      'newGameBtn', 'installBtn', 'installModal', 'installGotIt', 'installInApp', 'downloadBtn',
     ];
     for (const id of ids) {
       els[id] = document.getElementById(id);

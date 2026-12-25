@@ -1,3 +1,6 @@
 # OS / editor noise
 .DS_Store
 Thumbs.db
+
+# Android build output
+android/build/
